@@ -1,30 +1,57 @@
-import pygame
+from CharacterAnimation import *
 
-class Character:
-    def __init__(self, spritesheet, frame_width, frame_height, num_frames, pos=(0, 0), fps=10):
-        self.spritesheet = spritesheet
-        self.frame_width = frame_width
-        self.frame_height = frame_height
-        self.num_frames = num_frames
-        self.pos = pos
-        self.fps = fps
-        self.current_frame = 0
-        self.last_update = pygame.time.get_ticks()
-        self.frame_duration = 1000 // fps
+class Character(CharacterAnimation):
+    def __init__(self):
+        super().__init__() 
+   
+        self.pos = vec((0, 0))
+        self.vel = vec(0,0)
+        self.acc = vec(0,0)
 
-        # Extract frames from spritesheet
-        self.frames = []
-        for i in range(num_frames):
-            frame = spritesheet.subsurface(
-                (i * frame_width, 0, frame_width, frame_height)
-            )
-            self.frames.append(frame)
+        self.jumping = False
+        
+    def move(self):
+        self.acc = vec(0,0.5)
+    
+        pressed_keys = pygame.key.get_pressed()
+                
+        if pressed_keys[K_LEFT] or pressed_keys[K_q] :
+            self.acc.x = -ACC
+            self.last_dir = -1
+        if pressed_keys[K_RIGHT] or pressed_keys[K_d] :
+            self.acc.x = ACC
+            self.last_dir = 1
 
-    def animate(self):
-        now = pygame.time.get_ticks()
-        if now - self.last_update > self.frame_duration:
-            self.last_update = now
-            self.current_frame = (self.current_frame + 1) % self.num_frames
+        self.animate()
+                 
+        self.acc.x += self.vel.x * FRIC
+        self.vel += self.acc
+        self.pos += self.vel + 0.5 * self.acc
+             
+        self.rect.midbottom = self.pos
 
-    def draw(self, surface):
-        surface.blit(self.frames[self.current_frame], self.pos)
+    def jump(self): 
+        hits = pygame.sprite.spritecollide(self, platforms, False)
+        if hits and not self.jumping:
+           self.jumping = True
+           self.vel.y = -10
+           self.index_frame = 0
+ 
+    def cancel_jump(self):
+        if self.jumping:
+            if self.vel.y < -3:
+                self.vel.y = -3
+ 
+    def checkCollisions(self):
+        if self.vel.y > 0:    
+            collide = pygame.sprite.spritecollide(self, platforms, False, pygame.sprite.collide_mask)
+            if collide:
+                if self.rect.bottom < collide[0].rect.bottom:               
+                    self.pos.y = collide[0].rect.top +4
+                    self.vel.y = 0
+                    self.jumping = False
+
+    def respawn(self):
+        self.pos = vec((0,0))
+        self.vel = vec(0,0)
+        self.jumping = False
